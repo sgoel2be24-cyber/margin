@@ -17,7 +17,8 @@ extern "C" {
     fn CFArrayGetCount(a: Ref) -> isize;
     fn CFArrayGetValueAtIndex(a: Ref, i: isize) -> Ref;
     fn CFMachPortCreateRunLoopSource(alloc: Ref, port: Ref, order: isize) -> Ref;
-    fn CFRunLoopGetMain() -> Ref;
+    fn CFRunLoopGetCurrent() -> Ref;
+    fn CFRunLoopRun();
     fn CFRunLoopAddSource(rl: Ref, src: Ref, mode: Ref);
     static kCFRunLoopCommonModes: Ref;
     fn CFStringCreateWithCString(alloc: Ref, s: *const c_char, encoding: u32) -> Ref;
@@ -163,7 +164,11 @@ extern "C" fn on_frame(dev: Ref, touches: *const Touch, n: c_int, _t: f64, _f: c
     0
 }
 
-pub fn send(f: Frame) { unsafe { dispatch_async_f(&_dispatch_main_q, Box::into_raw(Box::new(f)) as Ref, deliver) }; }
+/// Touches handed to the main thread, and touches it has dealt with.
+static SENT: AtomicU32 = AtomicU32::new(0);
+static DONE: AtomicU32 = AtomicU32::new(0);
+
+pub fn send(f: Frame) { SENT.fetch_add(1, Relaxed); unsafe { dispatch_async_f(&_dispatch_main_q, Box::into_raw(Box::new(f)) as Ref, deliver) }; }
 
 /// Run something on the main thread and wait for its answer. None if the main thread is stuck.
 pub fn ask_main<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> Option<R> {
@@ -210,6 +215,7 @@ pub fn escape() { key(53, 0); }
 extern "C" fn deliver(ctx: Ref) {
     let frame = unsafe { Box::from_raw(ctx as *mut Frame) };
     if let Some(sink) = SINK.get() { sink(*frame); }
+    DONE.fetch_add(1, Relaxed);
 }
 
 fn devices() -> Option<(Ref, Vec<Ref>)> {
@@ -297,7 +303,7 @@ pub fn mods() -> Mods {
     // Margin presses keys of its own, for undo and the like. Those are not typing.
     let (t, ago) = (now(), unsafe { CGEventSourceSecondsSinceLastEventType(1, 10) });
     let typing = ago < 0.35 && (t - ago - f64::from_bits(PRESSED.load(Relaxed))).abs() > 0.05;
-    Mods { shift: f & SHIFT != 0, alt: f & ALT != 0, function: f & FN != 0, typing, pressed: unsafe { CGEventSourceButtonState(1, 0) } }
+    Mods { shift: f & SHIFT != 0, alt: f & ALT != 0, function: f & FN != 0, typing, pressed: BUTTON.load(Relaxed) || unsafe { CGEventSourceButtonState(1, 0) } }
 }
 
 // ---------------------------------------------------------------- sound
@@ -771,6 +777,14 @@ static HELD: AtomicBool = AtomicBool::new(false);
 static HELD_AT: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 static DROP_UNTIL: AtomicU64 = AtomicU64::new(0);
 static DROPPED: AtomicBool = AtomicBool::new(false);
+/// The button went down, as the filter saw it. macOS only says so itself once the filter has let the click through.
+static BUTTON: AtomicBool = AtomicBool::new(false);
+
+/// Let the main thread deal with the touches made before a click: they decide whose click it is. Never for long.
+fn catch_up() {
+    let (sent, start) = (SENT.load(Relaxed), now());
+    while (sent.wrapping_sub(DONE.load(Relaxed)) as i32) > 0 && now() - start < 0.15 { std::thread::sleep(Duration::from_millis(1)); }
+}
 
 fn held_at() -> Point { Point { x: f64::from_bits(HELD_AT[0].load(Relaxed)), y: f64::from_bits(HELD_AT[1].load(Relaxed)) } }
 
@@ -778,10 +792,18 @@ extern "C" fn on_input(_: Ref, kind: u32, event: Ref, _: Ref) -> Ref {
     let drop = std::ptr::null_mut();
     match kind {
         // macOS switched the tap off for being slow, or on user input
-        0xFFFF_FFFE | 0xFFFF_FFFF => { filter(true); event }
+        0xFFFF_FFFE | 0xFFFF_FFFF => { BUTTON.store(false, Relaxed); filter(true); event }
         5 | 6 | 22 if HELD.load(Relaxed) => { unsafe { CGWarpMouseCursorPosition(held_at()) }; drop }
-        1 if now() < f64::from_bits(DROP_UNTIL.load(Relaxed)) => { DROPPED.store(true, Relaxed); drop }
-        2 if DROPPED.swap(false, Relaxed) => drop,
+        1 => {
+            BUTTON.store(true, Relaxed);
+            let at = now();
+            catch_up();
+            if at >= f64::from_bits(DROP_UNTIL.load(Relaxed)) { return event; }
+            BUTTON.store(false, Relaxed);
+            DROPPED.store(true, Relaxed);
+            drop
+        }
+        2 => { BUTTON.store(false, Relaxed); if DROPPED.swap(false, Relaxed) { drop } else { event } }
         _ => event,
     }
 }
@@ -793,15 +815,22 @@ pub fn install_filter() -> bool {
     unsafe {
         let port = CGEventTapCreate(0, 0, 0, mask, on_input, std::ptr::null_mut());
         if port.is_null() { return false; }
-        let src = CFMachPortCreateRunLoopSource(std::ptr::null_mut(), port, 0);
-        CFRunLoopAddSource(CFRunLoopGetMain(), src, kCFRunLoopCommonModes);
         CGEventTapEnable(port, false);
         TAP.store(port as usize, Relaxed);
+        // On a thread of its own, or a click would wait for whatever Margin is busy with, and look like a tap by then.
+        let port = port as usize;
+        std::thread::spawn(move || {
+            let src = CFMachPortCreateRunLoopSource(std::ptr::null_mut(), port as Ref, 0);
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), src, kCFRunLoopCommonModes);
+            CFRunLoopRun();
+        });
     }
     true
 }
 /// The filter is only switched on around gestures, so it never sits between you and your mouse.
 pub fn filter(on: bool) {
+    // Switched off, it would miss the button coming up.
+    if !on { BUTTON.store(false, Relaxed); }
     let port = TAP.load(Relaxed);
     if port != 0 { unsafe { CGEventTapEnable(port as Ref, on) }; }
 }
