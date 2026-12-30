@@ -1,8 +1,12 @@
+[![A laptop with Margin's panel on its screen and all four edges of its trackpad glowing. Your trackpad has edges. Use them.](docs/banner.webp)](https://margin-website-blond.vercel.app)
+
 # Margin
 
 The edges of your trackpad, as glass sliders. A Mac menu bar app, inspired by [Brink](https://zerowing.in/brink/), written from scratch.
 
-**[Try it in your browser](https://margin-website-blond.vercel.app)**
+**[Download for Mac](https://github.com/sgoel2be24-cyber/margin/releases/latest/download/Margin.dmg)** · **[Try it in your browser](https://margin-website-blond.vercel.app)**
+
+![Three gestures: slide an edge for volume, double-tap a corner to copy, hold a corner for a fan of actions](docs/gestures.webp)
 
 - **Edges.** Slide along any edge. Each one can be volume, sound output, mic level, brightness, extra dim, warmth, key light, a focus timer, tracks, seeking, scrolling, snapping the window, the next window, the app switcher, spaces, tabs, back and forward, undo or zoom.
 - **Sound output.** Slide to step through your speakers and headphones by name.
@@ -17,6 +21,8 @@ The edges of your trackpad, as glass sliders. A Mac menu bar app, inspired by [B
 - **In the panel.** Drag its bars with the pointer. Under Feel, the sliders can take the Mac's accent colour.
 - **Fine steps.** Hold ⇧⌥ while you slide.
 - **Magic Mouse.** Slide along its two sides, once switched on under Feel.
+
+![Margin's panel: the edges and corners at a glance, picking what the right edge does, and the settings under Feel](docs/panel.webp)
 
 ## Install
 
@@ -82,6 +88,7 @@ It signs Margin, makes `Margin.dmg` and `Margin.zip`, and puts both on GitHub, w
 | `app/` | The Mac app: `sys.rs` is the C side, `mac.rs` the windows and menu bar, `update.rs` the updates |
 | `ui/` | Panel and HUD, used by both the app and the demo |
 | `wasm/`, `demo/` | The same core compiled for the browser, and a drawn Mac around it |
+| `docs/` | Pictures for this page |
 | `.github/workflows/` | Builds Margin on GitHub's Macs, plays gestures through it and takes pictures |
 | `scripts/sdk/` | Linker stubs for building on Linux, written by `scripts/stubs.py` |
 
