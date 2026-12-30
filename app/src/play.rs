@@ -146,16 +146,21 @@ pub fn go() {
     for _ in 0..2 { touch(Some((0.96, 0.96))); sys::button(at, true); rest((0.96, 0.96), 60); sys::button(at, false); rest((0.96, 0.96), 20); touch(None); wait(70); }
     wait(700);
     say("Nor when the corner is clicked", (volume() - loud).abs() < 0.02, format!("{:.2}", volume()));
-    // The same with Margin held up, so it hears of each click only once the button is up again.
-    sys::set_level(Control::Volume, loud);
-    wait(700);
-    for _ in 0..2 {
-        std::thread::spawn(|| sys::ask_main(|| wait(140)));
-        wait(10);
-        touch(Some((0.96, 0.96))); sys::button(at, true); rest((0.96, 0.96), 60); sys::button(at, false); rest((0.96, 0.96), 20); touch(None); wait(70);
+    // The same with Margin held up for a moment, so that it hears of the clicks late.
+    let mut wrong = vec![];
+    for busy in [0, 20, 40, 60, 90, 140] {
+        sys::set_level(Control::Volume, loud);
+        wait(300);
+        for _ in 0..2 {
+            touch(Some((0.96, 0.96)));
+            std::thread::spawn(move || sys::ask_main(move || wait(busy)));
+            wait(3);
+            sys::button(at, true); rest((0.96, 0.96), 60); sys::button(at, false); rest((0.96, 0.96), 20); touch(None); wait(70);
+        }
+        wait(500);
+        if (volume() - loud).abs() > 0.02 { wrong.push(busy); }
     }
-    wait(700);
-    say("Nor when Margin is slow to notice", (volume() - loud).abs() < 0.02, format!("{:.2}", volume()));
+    say("Nor when Margin is slow to notice", wrong.is_empty(), format!("taken for taps when held up for {wrong:?} ms"));
     sys::set_level(Control::Volume, was);
 
     let (outputs, first) = (sys::output_names(), sys::output_name());
