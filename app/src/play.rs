@@ -25,7 +25,7 @@ fn touch(at: Option<(f32, f32)>) {
     let now = sys::now();
     let due = if now - DUE.get() > 0.06 { now } else { DUE.get() };
     let contacts = at.iter().map(|&(x, y)| Contact { id: 1, x, y }).collect();
-    sys::send(Frame { contacts, time: due, aspect: 1.6, mouse: false });
+    sys::send(Frame { contacts, time: due, aspect: 1.6, mouse: false, mods: sys::mods() });
     DUE.set(due + 0.01);
     let left = due + 0.01 - sys::now();
     if left > 0.0 { std::thread::sleep(Duration::from_secs_f64(left)); }
@@ -146,6 +146,21 @@ pub fn go() {
     for _ in 0..2 { touch(Some((0.96, 0.96))); sys::button(at, true); rest((0.96, 0.96), 60); sys::button(at, false); rest((0.96, 0.96), 20); touch(None); wait(70); }
     wait(700);
     say("Nor when the corner is clicked", (volume() - loud).abs() < 0.02, format!("{:.2}", volume()));
+    // The same with Margin held up for a moment, so that it hears of the clicks late.
+    let mut wrong = vec![];
+    for busy in [0, 20, 40, 60, 90, 140] {
+        sys::set_level(Control::Volume, loud);
+        wait(300);
+        for _ in 0..2 {
+            touch(Some((0.96, 0.96)));
+            std::thread::spawn(move || sys::ask_main(move || wait(busy)));
+            wait(3);
+            sys::button(at, true); rest((0.96, 0.96), 60); sys::button(at, false); rest((0.96, 0.96), 20); touch(None); wait(70);
+        }
+        wait(500);
+        if (volume() - loud).abs() > 0.02 { wrong.push(busy); }
+    }
+    say("Nor when Margin is slow to notice", wrong.is_empty(), format!("taken for taps when held up for {wrong:?} ms"));
     sys::set_level(Control::Volume, was);
 
     let (outputs, first) = (sys::output_names(), sys::output_name());
@@ -251,21 +266,24 @@ pub fn go() {
             wait(500);
             double_tap((0.02, 0.5));
             say("Right and left edge paste and copy", board() == "On the edges too", format!("{:?}", board().lines().next()));
-            // Tap to click: macOS clicks for the first tap while the second is already down.
-            fill("before");
-            sys::select_all();
-            wait(500);
-            let (rim, there) = ((0.07, 0.5), Point { x: 200.0, y: 300.0 });
-            rest(rim, 50);
-            touch(None);
-            wait(70);
-            rest(rim, 20);
-            sys::button(there, true);
-            sys::button(there, false);
-            rest(rim, 30);
-            touch(None);
-            wait(900);
-            say("A click between the taps keeps the selection", board() == "On the edges too", format!("{:?}", board().lines().next()));
+            // Tap to click: macOS clicks for the first tap while the second is already down. Then again with Margin held up.
+            for (busy, what) in [(0, "A click between the taps keeps the selection"), (120, "Even when Margin is slow to notice")] {
+                fill("before");
+                sys::select_all();
+                wait(500);
+                let (rim, there) = ((0.07, 0.5), Point { x: 200.0, y: 300.0 });
+                rest(rim, 50);
+                std::thread::spawn(move || sys::ask_main(move || wait(busy)));
+                touch(None);
+                wait(70);
+                rest(rim, 20);
+                sys::button(there, true);
+                sys::button(there, false);
+                rest(rim, 30);
+                touch(None);
+                wait(900);
+                say(what, board() == "On the edges too", format!("{:?}", board().lines().next()));
+            }
             fill("before");
             say("And no key stays held", sys::believed() == 0, format!("{:#x}", sys::believed()));
         }

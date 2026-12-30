@@ -622,7 +622,7 @@ impl App {
             sys::filter(true);
         }
         if !self.c.sliding() { self.c.engine.aspect = f.aspect; self.c.engine.mouse = f.mouse; }
-        self.c.frame(&f.contacts, f.time, sys::mods(), &mut self.mac);
+        self.c.frame(&f.contacts, f.time, f.mods, &mut self.mac);
         // With tap to click, macOS clicks for each tap, sometimes only once the next has begun. In a place with a job
         // that click would take the selection away just before it is copied.
         let ours = self.c.owns_click(f.time);
