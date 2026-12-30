@@ -28,5 +28,7 @@ ditto "$app" "$stage/Margin.app"; ln -s /Applications "$stage/Applications"
 rm -f dist/Margin.dmg; hdiutil create -quiet -volname Margin -srcfolder "$stage" -format UDZO dist/Margin.dmg
 echo "Margin $version is ready: dist/Margin.dmg and dist/Margin.zip"
 if [ "${1:-}" = --publish ]; then
-  gh release create "v$version" dist/Margin.dmg dist/Margin.zip --target "$(git rev-parse HEAD)" --title "Margin $version" --generate-notes
+  # The tag goes up with git: gh needs an extra permission to make one in a repository with workflows.
+  git tag "v$version" && git push -q origin "v$version"
+  gh release create "v$version" dist/Margin.dmg dist/Margin.zip --verify-tag --title "Margin $version" --generate-notes
 fi
