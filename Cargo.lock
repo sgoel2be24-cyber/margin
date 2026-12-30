@@ -41,7 +41,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "margin"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "block2",
  "margin-core",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "margin-core"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "margin-wasm"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "margin-core",
  "serde_json",
