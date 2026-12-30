@@ -146,6 +146,16 @@ pub fn go() {
     for _ in 0..2 { touch(Some((0.96, 0.96))); sys::button(at, true); rest((0.96, 0.96), 60); sys::button(at, false); rest((0.96, 0.96), 20); touch(None); wait(70); }
     wait(700);
     say("Nor when the corner is clicked", (volume() - loud).abs() < 0.02, format!("{:.2}", volume()));
+    // The same with Margin held up, so it hears of each click only once the button is up again.
+    sys::set_level(Control::Volume, loud);
+    wait(700);
+    for _ in 0..2 {
+        std::thread::spawn(|| sys::ask_main(|| wait(140)));
+        wait(10);
+        touch(Some((0.96, 0.96))); sys::button(at, true); rest((0.96, 0.96), 60); sys::button(at, false); rest((0.96, 0.96), 20); touch(None); wait(70);
+    }
+    wait(700);
+    say("Nor when Margin is slow to notice", (volume() - loud).abs() < 0.02, format!("{:.2}", volume()));
     sys::set_level(Control::Volume, was);
 
     let (outputs, first) = (sys::output_names(), sys::output_name());
