@@ -2,6 +2,8 @@
 
 The edges of your trackpad, as glass sliders. A Mac menu bar app, inspired by [Brink](https://zerowing.in/brink/), written from scratch.
 
+**[Try it in your browser](https://margin-website-blond.vercel.app)**
+
 - **Edges.** Slide along any edge. Each one can be volume, sound output, mic level, brightness, extra dim, warmth, key light, a focus timer, tracks, seeking, scrolling, snapping the window, the next window, the app switcher, spaces, tabs, back and forward, undo or zoom.
 - **Sound output.** Slide to step through your speakers and headphones by name.
 - **Warmth and extra dim.** Night Shift as a slider, and a screen darker than its lowest brightness. Extra dim goes when Margin quits.
