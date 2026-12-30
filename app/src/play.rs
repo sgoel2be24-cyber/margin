@@ -25,7 +25,7 @@ fn touch(at: Option<(f32, f32)>) {
     let now = sys::now();
     let due = if now - DUE.get() > 0.06 { now } else { DUE.get() };
     let contacts = at.iter().map(|&(x, y)| Contact { id: 1, x, y }).collect();
-    sys::send(Frame { contacts, time: due, aspect: 1.6, mouse: false });
+    sys::send(Frame { contacts, time: due, aspect: 1.6, mouse: false, mods: sys::mods() });
     DUE.set(due + 0.01);
     let left = due + 0.01 - sys::now();
     if left > 0.0 { std::thread::sleep(Duration::from_secs_f64(left)); }

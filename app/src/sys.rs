@@ -111,7 +111,12 @@ const _: () = assert!(std::mem::size_of::<Touch>() == 96);
 
 type FrameFn = extern "C" fn(Ref, *const Touch, c_int, f64, c_int) -> c_int;
 
-pub struct Frame { pub contacts: Vec<Contact>, pub time: f64, pub aspect: f32, pub mouse: bool }
+pub struct Frame {
+    pub contacts: Vec<Contact>, pub time: f64, pub aspect: f32, pub mouse: bool,
+    /// Keys and button as they were at `time`. The main thread may only get to a frame once a click is over, and by
+    /// then a pressed-down click would look like a tap.
+    pub mods: Mods,
+}
 
 struct Pad { dev: usize, aspect: f32, actuator: usize, mouse: bool }
 static PADS: Mutex<Vec<Pad>> = Mutex::new(vec![]);
@@ -139,7 +144,7 @@ extern "C" fn on_frame(dev: Ref, touches: *const Touch, n: c_int, _t: f64, _f: c
     if mouse {
         // The trackpad wins if both are in use.
         if !MOUSE.load(Relaxed) || ACTIVE.load(Relaxed) != 0 { return 0; }
-        if let Some(contacts) = SIDES.lock().ok().and_then(|mut s| s.filter(&contacts)) { send(Frame { contacts, time: now(), aspect, mouse }); }
+        if let Some(contacts) = SIDES.lock().ok().and_then(|mut s| s.filter(&contacts)) { send(Frame { contacts, time: now(), aspect, mouse, mods: mods() }); }
         return 0;
     }
     let active = ACTIVE.load(Relaxed);
@@ -153,7 +158,7 @@ extern "C" fn on_frame(dev: Ref, touches: *const Touch, n: c_int, _t: f64, _f: c
     } else if active != dev { return 0; }
     if contacts.is_empty() { ACTIVE.store(0, Relaxed); }
     if WANTED.load(Relaxed) || WATCH.load(Relaxed) {
-        send(Frame { contacts, time: now(), aspect, mouse });
+        send(Frame { contacts, time: now(), aspect, mouse, mods: mods() });
     }
     0
 }
