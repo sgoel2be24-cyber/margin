@@ -2,7 +2,7 @@
 
 # Margin
 
-The edges of your trackpad, as glass sliders. A Mac menu bar app, inspired by [Brink](https://zerowing.in/brink/), written from scratch.
+The edges of your trackpad, as glass sliders. A Mac menu bar app. built from scratch.
 
 **[Download for Mac](https://github.com/sgoel2be24-cyber/margin/releases/latest/download/Margin.dmg)** · **[Try it in your browser](https://margin-website-blond.vercel.app)**
 
